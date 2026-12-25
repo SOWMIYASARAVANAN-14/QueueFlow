@@ -1,0 +1,57 @@
+name: Deploy QueueFlow to AWS
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target deployment environment'
+        required: true
+        default: 'production'
+        type: choice
+        options:
+          - staging
+          - production
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy-ec2:
+    name: Build & Deploy to AWS EC2 (ap-south-1)
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via GitHub Secrets / OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ap-south-1
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+      - name: Verify Terraform configuration
+        working-directory: terraform
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      - name: Deploy application bundle over SSH
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$EC2_SSH_KEY" > ~/.ssh/queueflow_ec2.pem
+          chmod 600 ~/.ssh/queueflow_ec2.pem
+          ssh -o StrictHostKeyChecking=no -i ~/.ssh/queueflow_ec2.pem "${EC2_USER}@${EC2_HOST}" "
+            set -e
+            cd /opt/queueflow
+            git pull origin main
+            docker compose --env-file .env up --build -d
+            docker compose ps
+          "
+          rm -f ~/.ssh/queueflow_ec2.pem

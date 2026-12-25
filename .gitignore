@@ -1,0 +1,33 @@
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Terraform state, plans & local vars
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/*.tfvars
+!terraform/terraform.tfvars.example
+terraform/.terraform.lock.hcl
+*.tfplan
+
+# Dependencies & build outputs
+node_modules/
+dist/
+build/
+coverage/
+target/
+
+# IDE, tooling & OS
+.idea/
+.vscode/
+.github/modernize/
+*.log
+logs/
+.DS_Store
+Thumbs.db
